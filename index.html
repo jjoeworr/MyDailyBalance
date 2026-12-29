@@ -409,6 +409,29 @@
     }
     .nav-btn.active { color: var(--rose-deep); }
 
+    .lock-screen {
+      display: none;
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      background: var(--bg);
+      padding: calc(56px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom));
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    body.locked .lock-screen { display: flex; }
+    body.locked .app-shell, body.locked .modal-backdrop { display: none; }
+    .lock-screen img { width: 88px; height: 88px; border-radius: 22px; border: 1px solid var(--border); margin-bottom: 18px; }
+    .lock-title { font-family: var(--font-serif); font-size: 24px; font-weight: 500; }
+    .lock-text { font-size: 13px; line-height: 1.5; color: var(--ink-muted); margin: 8px 0 22px; }
+    .lock-screen form { width: 100%; text-align: left; }
+    .pw-field { margin-bottom: 12px; }
+    .pw-msg { font-size: 13px; line-height: 1.4; color: var(--rose-deep); min-height: 18px; margin-bottom: 10px; }
+    .link-btn { background: none; border: none; font-family: var(--font-sans); font-size: 13px; color: var(--ink-muted); text-decoration: underline; padding: 14px; cursor: pointer; }
+    .btn-primary:disabled { opacity: 0.6; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -430,7 +453,21 @@
     }
   </style>
 </head>
-<body>
+<body class="locked">
+  <div class="lock-screen" id="lockScreen">
+    <img src="icons/icon-192.png" alt="" />
+    <div class="lock-title" id="lockTitle">My Daily Balance</div>
+    <div class="lock-text" id="lockText"></div>
+    <form id="lockForm" onsubmit="submitLock(); return false;">
+      <input class="visually-hidden" type="text" name="username" value="My Daily Balance" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
+      <div class="field pw-field"><label for="lockPw" id="lockPwLabel">Password</label><input type="password" id="lockPw" autocapitalize="off" autocorrect="off" spellcheck="false" /></div>
+      <div class="field pw-field" id="lockPw2Field" style="display:none;"><label for="lockPw2">Repeat password</label><input type="password" id="lockPw2" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" /></div>
+      <div class="pw-msg" id="lockMsg" role="alert"></div>
+      <button class="btn-primary" id="lockBtn" type="submit">Unlock</button>
+    </form>
+    <button class="link-btn" id="forgotBtn" onclick="forgotPassword()" style="display:none;">Forgot password?</button>
+  </div>
+
   <div class="app-shell">
     <header class="topbar">
       <div class="brand-row">
@@ -721,6 +758,18 @@
         <div class="field"><label for="sSteps">Daily Steps</label><input type="number" id="sSteps" /></div>
       </div>
       <button class="btn-primary" onclick="saveSettings()">Save Targets</button>
+
+      <div class="card-title" style="margin:24px 0 12px;">Password</div>
+      <button class="btn-ghost" onclick="lockApp()">Lock now</button>
+      <button class="btn-ghost" onclick="togglePwForm()">Change password</button>
+      <form id="pwForm" style="display:none; margin-top:14px;" onsubmit="changePassword(); return false;">
+        <input class="visually-hidden" type="text" name="username" value="My Daily Balance" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
+        <div class="field pw-field"><label for="pwOld">Current password</label><input type="password" id="pwOld" autocomplete="current-password" /></div>
+        <div class="field pw-field"><label for="pwNew">New password</label><input type="password" id="pwNew" autocomplete="new-password" /></div>
+        <div class="field pw-field"><label for="pwNew2">Repeat new password</label><input type="password" id="pwNew2" autocomplete="new-password" /></div>
+        <div class="pw-msg" id="pwMsg" role="alert"></div>
+        <button class="btn-primary" id="pwBtn" type="submit">Save New Password</button>
+      </form>
     </div>
   </div>
 
@@ -778,36 +827,227 @@
       };
     }
 
-    function loadState() {
-      let s = readStore(STORE_KEY);
-      if (!s) {
-        const old = readStore(OLD_KEY);
-        s = old ? convertOld(old) : {};
-      }
-      return {
+    function tidyState(s) {
+      const t = {
         goals: { ...DEFAULT_GOALS, ...(s.goals || {}) },
         entries: Array.isArray(s.entries) ? s.entries : [],
         steps: s.steps && typeof s.steps === 'object' ? s.steps : {},
         workouts: Array.isArray(s.workouts) ? s.workouts : [],
         weights: Array.isArray(s.weights) ? s.weights : []
       };
+      if (s.recovered) t.recovered = s.recovered;
+      return t;
     }
 
-    const state = loadState();
-    let today = dateKey();
-    let viewDay = today;      // the day being looked at; new items are saved to this day
-    let saveWarningShown = false;
+    // Entries saved by versions from before the password was added
+    function loadUnprotected() {
+      const old = readStore(STORE_KEY) || (o => o && convertOld(o))(readStore(OLD_KEY)) || {};
+      const damaged = [STORE_KEY, OLD_KEY].map(k => localStorage.getItem(k + '_backup')).filter(Boolean);
+      if (damaged.length) old.recovered = damaged;
+      return tidyState(old);
+    }
 
-    function persist() {
+    /* ---------- Password ----------
+       Entries are encrypted (AES-GCM) with a key made from the password (PBKDF2).
+       The password itself is never stored, so it cannot be recovered. */
+    const LOCKED_KEY = 'mdb_locked_v1';
+    const PBKDF2_ROUNDS = 600000;
+    const MIN_PASSWORD = 6;
+    const AUTO_LOCK_MS = 5 * 60 * 1000;
+
+    let state = tidyState({});
+    let secret = null;                   // { key, salt, rounds } while unlocked, otherwise null
+    let saveQueue = Promise.resolve(true);
+    let hiddenAt = 0;
+    let lockBusy = false;
+
+    const toB64 = bytes => { let s = ''; bytes.forEach(b => { s += String.fromCharCode(b); }); return btoa(s); };
+    const fromB64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+
+    async function makeSecret(password, salt = crypto.getRandomValues(new Uint8Array(16)), rounds = PBKDF2_ROUNDS) {
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, base,
+        { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      return { key, salt, rounds };
+    }
+
+    async function seal(sec, text) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, sec.key, new TextEncoder().encode(text));
+      return JSON.stringify({ rounds: sec.rounds, salt: toB64(sec.salt), iv: toB64(iv), data: toB64(new Uint8Array(data)) });
+    }
+
+    // Returns { sec, data }, or null when the password is wrong
+    async function openSealed(password) {
+      const box = JSON.parse(localStorage.getItem(LOCKED_KEY));
+      const sec = await makeSecret(password, fromB64(box.salt), box.rounds);
       try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(state));
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, sec.key, fromB64(box.data));
+        return { sec, data: JSON.parse(new TextDecoder().decode(plain)) };
       } catch (e) {
-        if (!saveWarningShown) {
-          saveWarningShown = true;
-          alert('Your entries could not be saved on this device. Private browsing or full storage can cause this.');
-        }
+        if (e.name === 'OperationError') return null;
+        throw e;
       }
     }
+
+    let saveWarningShown = false;
+    function persist() {
+      if (!secret) return Promise.resolve(false); // never save while locked
+      const sec = secret;
+      const text = JSON.stringify(state);
+      saveQueue = saveQueue.then(async () => {
+        try {
+          localStorage.setItem(LOCKED_KEY, await seal(sec, text));
+          return true;
+        } catch (e) {
+          if (!saveWarningShown) {
+            saveWarningShown = true;
+            alert('Your entries could not be saved on this device. Private browsing or full storage can cause this.');
+          }
+          return false;
+        }
+      });
+      return saveQueue;
+    }
+
+    const hasPassword = () => { try { return !!localStorage.getItem(LOCKED_KEY); } catch (e) { return false; } };
+
+    function showLock(message = '') {
+      const setup = !hasPassword();
+      document.body.classList.add('locked');
+      $('lockTitle').textContent = setup ? 'Create a password' : 'Welcome back';
+      $('lockText').textContent = setup
+        ? "You'll use this to open the app. Save it in your phone's passwords or write it down: if it's forgotten, your entries can't be recovered."
+        : 'Enter your password to open your journal.';
+      $('lockPwLabel').textContent = setup ? `Password (at least ${MIN_PASSWORD} characters)` : 'Password';
+      $('lockPw').autocomplete = setup ? 'new-password' : 'current-password';
+      $('lockPw2Field').style.display = setup ? 'block' : 'none';
+      $('lockBtn').textContent = setup ? 'Create Password' : 'Unlock';
+      $('forgotBtn').style.display = setup ? 'none' : 'block';
+      $('lockPw').value = $('lockPw2').value = '';
+      $('lockMsg').textContent = message;
+      if (!window.crypto || !crypto.subtle) {
+        $('lockMsg').textContent = 'This app needs to be opened from an https:// address.';
+        $('lockBtn').disabled = true;
+      }
+      window.scrollTo(0, 0);
+    }
+
+    function checkNewPassword(a, b) {
+      if (a.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
+      if (a !== b) return "The passwords don't match.";
+      return '';
+    }
+
+    async function submitLock() {
+      if (lockBusy) return;
+      const setup = !hasPassword();
+      const pw = $('lockPw').value;
+      const problem = setup ? checkNewPassword(pw, $('lockPw2').value) : (pw ? '' : 'Enter your password.');
+      $('lockMsg').textContent = problem;
+      if (problem) return;
+      lockBusy = true;
+      $('lockBtn').disabled = true;
+      $('lockBtn').textContent = setup ? 'Setting up...' : 'Unlocking...';
+      try {
+        await saveQueue;
+        if (setup) {
+          const fresh = loadUnprotected();
+          localStorage.setItem(LOCKED_KEY, await seal(await makeSecret(pw), JSON.stringify(fresh)));
+        }
+        let opened = null;
+        try { opened = await openSealed(pw); } finally {
+          if (setup && !opened) localStorage.removeItem(LOCKED_KEY);
+        }
+        if (!opened) {
+          showLock(setup ? 'Something went wrong. Please try again.' : "That password isn't right.");
+          $('lockPw').focus();
+          return;
+        }
+        // Protected copy confirmed readable, so the unprotected copies can go
+        [STORE_KEY, OLD_KEY].forEach(k => { localStorage.removeItem(k); localStorage.removeItem(k + '_backup'); });
+        secret = opened.sec;
+        state = tidyState(opened.data);
+        today = viewDay = dateKey();
+        hiddenAt = document.hidden ? Date.now() : 0;
+        $('lockPw').value = $('lockPw2').value = '';
+        document.body.classList.remove('locked');
+        showDate();
+        switchTab('home');
+        render();
+      } catch (e) {
+        $('lockMsg').textContent = setup
+          ? 'The password could not be set up. Private browsing or full storage can cause this.'
+          : 'Your saved entries could not be read. Close the app and try again.';
+      } finally {
+        lockBusy = false;
+        $('lockBtn').disabled = false;
+        $('lockBtn').textContent = hasPassword() ? 'Unlock' : 'Create Password';
+      }
+    }
+
+    function lockApp() {
+      if (!secret) return;
+      closeModal('foodModal');
+      closeModal('settingsModal');
+      resetFoodForm();
+      togglePwForm(false);
+      $('weightInput').value = '';
+      secret = null;
+      state = tidyState({}); // clear entries from memory and from the page
+      viewDay = today;
+      render();
+      showLock();
+    }
+
+    function forgotPassword() {
+      if (lockBusy) return;
+      if (!confirm("Your password can't be recovered. The only way back in is to erase everything saved in this app and start again. Continue?")) return;
+      if (!confirm('Permanently erase all entries on this device? This cannot be undone.')) return;
+      localStorage.removeItem(LOCKED_KEY);
+      showLock();
+    }
+
+    function togglePwForm(show = $('pwForm').style.display === 'none') {
+      ['pwOld', 'pwNew', 'pwNew2'].forEach(id => { $(id).value = ''; });
+      $('pwMsg').textContent = '';
+      $('pwForm').style.display = show ? 'block' : 'none';
+    }
+
+    async function changePassword() {
+      if ($('pwBtn').disabled) return;
+      const oldPw = $('pwOld').value;
+      const newPw = $('pwNew').value;
+      const problem = checkNewPassword(newPw, $('pwNew2').value);
+      $('pwMsg').textContent = problem;
+      if (problem) return;
+      $('pwBtn').disabled = true;
+      try {
+        await saveQueue;
+        if (!oldPw || !(await openSealed(oldPw))) {
+          $('pwMsg').textContent = "Your current password isn't right.";
+          return;
+        }
+        const next = await makeSecret(newPw);
+        if (!secret) return; // locked in the meantime: keep the old password
+        const previous = secret;
+        secret = next;
+        if (await persist()) {
+          togglePwForm(false);
+          alert('Your password has been changed.');
+        } else {
+          if (secret === next) secret = previous;
+          $('pwMsg').textContent = 'The new password could not be saved. Your old one still works.';
+        }
+      } catch (e) {
+        $('pwMsg').textContent = 'Something went wrong. Your password was not changed.';
+      } finally {
+        $('pwBtn').disabled = false;
+      }
+    }
+
+    let today = dateKey();
+    let viewDay = today;      // the day being looked at; new items are saved to this day
 
     const dayEntries = () => state.entries.filter(e => e.date === viewDay);
 
@@ -1174,6 +1414,7 @@
 
     function openSettings() {
       Object.entries(settingFields).forEach(([id, key]) => { $(id).value = state.goals[key]; });
+      togglePwForm(false);
       $('settingsModal').classList.add('open');
     }
 
@@ -1326,13 +1567,19 @@
     }
     setInterval(checkNewDay, 30000);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) stopCamera();
-      else checkNewDay();
+      if (document.hidden) {
+        stopCamera();
+        hiddenAt = Date.now();
+      } else {
+        if (hiddenAt && Date.now() - hiddenAt >= AUTO_LOCK_MS) lockApp();
+        hiddenAt = 0;
+        checkNewDay();
+      }
     });
 
     showDate();
     render();
-    persist();
+    showLock();
 
     if ('serviceWorker' in navigator && window.isSecureContext) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
