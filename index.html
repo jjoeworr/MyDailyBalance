@@ -8,28 +8,29 @@
   <meta name="format-detection" content="telephone=no" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Daily Balance" />
-  <meta name="theme-color" content="#FAF6F5" />
+  <meta name="theme-color" content="#FAF5F1" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="logo-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="logo-192.png" />
   <title>My Daily Balance</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script src="vendor/zxing-browser.min.js" defer></script>
+  <script src="barcode-scanner.min.js" defer></script>
   <style>
+    @font-face { font-family: 'Playfair Display'; src: url('font-playfair.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+    @font-face { font-family: 'Plus Jakarta Sans'; src: url('font-jakarta.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
+
+    /* Colours sampled from the logo */
     :root {
-      --bg: #FAF6F5;
+      --cream: #FAF5F1;
+      --petal: #FBEEEC;
+      --blush: #F3D3D3;
+      --rose: #C77F88;
+      --rose-deep: #A0545F;
+      --plum: #7A3B47;
+      --gold: #C9A489;
+      --ink: #42232A;
+      --ink-muted: #76545B;
+      --line: #F0DEDD;
       --surface: #FFFFFF;
-      --surface-soft: #F7EFF0;
-      --blush: #E8C5C8;
-      --rose: #C9868D;
-      --rose-deep: #A9636B;
-      --ink: #2E2425;
-      --ink-muted: #7C6B6D;
-      --border: #EFE3E4;
-      --shadow: 0 8px 24px rgba(74, 48, 52, 0.045);
-      --radius: 20px;
       --font-serif: 'Playfair Display', Georgia, serif;
       --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     }
@@ -38,344 +39,213 @@
 
     body {
       font-family: var(--font-sans);
-      background: #F2E8E9;
+      font-variant-numeric: lining-nums tabular-nums;
+      background: var(--blush);
       color: var(--ink);
       display: flex;
       justify-content: center;
       min-height: 100vh;
+      -webkit-text-size-adjust: 100%;
     }
+    button { font-family: var(--font-sans); font-variant-numeric: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--plum); outline-offset: 2px; }
 
-    .app-shell {
+    .app-shell, .lock-screen {
       width: 100%;
       max-width: 430px;
       min-height: 100vh;
-      background: var(--bg);
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 0 60px rgba(46, 36, 37, 0.08);
+      background: linear-gradient(155deg, var(--cream) 0, #FAEDEB 420px, #F6DEDD 900px, var(--blush) 100%);
     }
+    .app-shell { position: relative; display: flex; flex-direction: column; }
 
+    /* Header */
     .topbar {
-      padding: calc(18px + env(safe-area-inset-top)) 20px 12px;
+      padding: calc(16px + env(safe-area-inset-top)) 20px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       position: sticky;
       top: 0;
-      background: rgba(250, 246, 245, 0.92);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(250, 244, 241, 0.96);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       z-index: 20;
     }
-    .brand-row { display: flex; align-items: center; gap: 10px; }
-    .brand-logo {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      object-fit: cover;
-      border: 1px solid var(--border);
-      background: var(--surface);
-    }
-    .brand-title {
-      font-family: var(--font-serif);
-      font-size: 20px;
-      font-weight: 500;
-      letter-spacing: -0.01em;
-      color: var(--ink);
-      line-height: 1.1;
-    }
-    .brand-sub {
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-      color: var(--ink-muted);
-      margin-top: 2px;
-    }
+    .brand-row { display: flex; align-items: center; gap: 11px; }
+    .brand-logo { width: 42px; height: 42px; border-radius: 12px; box-shadow: 0 2px 8px rgba(122, 59, 71, 0.16); }
+    .brand-title { font-family: var(--font-serif); font-size: 20px; font-weight: 600; color: var(--plum); line-height: 1.15; }
+    .brand-sub { font-size: 12px; color: var(--ink-muted); margin-top: 1px; }
     .icon-btn {
-      width: 38px;
-      height: 38px;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
+      border: none;
+      background: rgba(255, 255, 255, 0.75);
+      color: var(--plum);
       display: grid;
       place-items: center;
+      flex-shrink: 0;
       cursor: pointer;
     }
 
-    .content {
-      flex: 1;
-      padding: 6px 18px calc(104px + env(safe-area-inset-bottom));
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .day-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .day-bar .icon-btn:disabled { opacity: 0.35; cursor: default; }
-    .day-pick { position: relative; flex: 1; text-align: center; padding: 6px 0; border-radius: 12px; }
-    .day-pick:focus-within { outline: 2px solid var(--rose); }
-    .day-name { font-family: var(--font-serif); font-size: 17px; font-weight: 500; }
-    .day-hint { font-size: 11px; color: var(--ink-muted); margin-top: 1px; }
-    .day-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
-    .day-today { align-self: center; }
-    .view { display: none; flex-direction: column; gap: 16px; }
+    .content { flex: 1; padding: 4px 18px calc(112px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+    .view { display: none; flex-direction: column; gap: 14px; }
     .view.active { display: flex; }
 
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-      box-shadow: var(--shadow);
-    }
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
-    .card-title {
-      font-family: var(--font-serif);
-      font-size: 17px;
-      font-weight: 500;
-      color: var(--ink);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .section-label {
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--ink-muted);
-    }
+    /* Day switcher */
+    .day-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .day-bar .icon-btn:disabled { opacity: 0.4; cursor: default; }
+    .day-pick { position: relative; flex: 1; text-align: center; padding: 4px 0; border-radius: 12px; }
+    .day-pick:focus-within { outline: 2px solid var(--rose); }
+    .day-name { font-family: var(--font-serif); font-size: 19px; font-weight: 600; color: var(--plum); }
+    .day-hint { font-size: 12px; color: var(--ink-muted); }
+    .day-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+    .day-today { align-self: center; }
 
-    .svg-icon {
-      width: 18px;
-      height: 18px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 1.5;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      flex-shrink: 0;
-    }
-    .svg-sm { width: 15px; height: 15px; }
+    /* The scales: the logo artwork, tilting with the day */
+    .hero { text-align: center; }
+    .scales { display: block; width: 100%; max-width: 340px; margin: 6px auto 0; overflow: visible; }
+    .scales .beam, .scales .pan { transition: transform 0.8s cubic-bezier(0.3, 1.35, 0.5, 1); }
+    .hero-sides { display: flex; justify-content: space-between; max-width: 340px; margin: -40px auto 0; position: relative; }
+    .hero-side { width: 92px; line-height: 1.25; }
+    .hero-side b { display: block; font-size: 17px; font-weight: 700; color: var(--plum); }
+    .hero-side span { font-size: 12px; color: var(--ink-muted); }
+    .hero-total { margin-top: 4px; }
+    .hero-num { font-family: var(--font-serif); font-size: 60px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; color: var(--plum); }
+    .hero-lbl { font-size: 14px; font-weight: 600; color: var(--ink-muted); margin-top: 4px; }
 
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 124px 1fr;
-      gap: 18px;
-      align-items: center;
-    }
-    .ring-wrap { position: relative; width: 124px; height: 124px; }
-    .ring-wrap svg { transform: rotate(-90deg); width: 124px; height: 124px; }
-    .ring-center {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-    }
-    .ring-val {
-      font-family: var(--font-serif);
-      font-size: 26px;
-      font-weight: 600;
-      color: var(--ink);
-      line-height: 1;
-    }
-    .ring-lbl {
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--ink-muted);
-      margin-top: 4px;
-    }
+    .macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; text-align: left; margin-top: 20px; padding: 0 2px; }
+    .macro-name { display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
+    .macro-num { display: block; font-size: 12px; color: var(--ink-muted); margin: 1px 0 6px; white-space: nowrap; }
+    .macro-meta { display: flex; justify-content: space-between; align-items: baseline; }
+    .bar-track { height: 7px; background: rgba(199, 127, 136, 0.2); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--rose-deep); border-radius: 99px; transition: width 0.4s ease; }
+    .bar-fill.soft { background: var(--rose); }
+    .bar-fill.sand { background: var(--gold); }
 
-    .macro-stack { display: flex; flex-direction: column; gap: 10px; }
-    .macro-row { display: flex; flex-direction: column; gap: 4px; }
-    .macro-meta { display: flex; justify-content: space-between; font-size: 12px; }
-    .macro-name { color: var(--ink-muted); font-weight: 500; }
-    .macro-num { color: var(--ink); font-weight: 600; }
-    .bar-track {
-      height: 6px;
-      background: var(--surface-soft);
-      border-radius: 99px;
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      background: var(--rose);
-      border-radius: 99px;
-      transition: width 0.3s ease;
-    }
-    .bar-fill.soft { background: #D7A9AE; }
-    .bar-fill.sand { background: #C8B19E; }
-    .bar-fill.water { background: #B8C4CC; }
-
-    .peek-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    /* Tiles that fill up through the day */
+    .peek-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
     .peek-card {
+      position: relative;
+      overflow: hidden;
+      border: none;
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+      border-radius: 22px;
+      padding: 15px 16px 16px;
+      text-align: left;
       cursor: pointer;
     }
-    .peek-top { display: flex; align-items: center; justify-content: space-between; color: var(--rose-deep); }
-    .peek-val { font-family: var(--font-serif); font-size: 20px; font-weight: 500; }
-    .peek-sub { font-size: 11px; color: var(--ink-muted); }
-
-    .diary-section { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 14px; }
-    .diary-section:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
-    .meal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-    .meal-title-group { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
-    .meal-kcal { font-size: 12px; color: var(--ink-muted); font-weight: 500; }
-    .entry-list { display: flex; flex-direction: column; gap: 8px; }
-    .entry-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      background: var(--surface-soft);
-      border-radius: 12px;
-      font-size: 13px;
+    .peek-card > * { position: relative; }
+    .peek-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(#F8DFDE, var(--blush));
+      transform: translateY(calc(100% - var(--fill, 0%)));
+      transition: transform 0.6s ease;
     }
-    .entry-info { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; }
-    .entry-name { font-weight: 500; color: var(--ink); }
-    .entry-meta { font-size: 11px; color: var(--ink-muted); }
+    .peek-top { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--plum); }
+    .peek-val { font-family: var(--font-serif); font-size: 25px; font-weight: 600; color: var(--plum); margin-top: 14px; line-height: 1.1; }
+    .peek-sub { font-size: 12px; color: var(--ink-muted); margin-top: 3px; }
 
+    /* Cards */
+    .card { background: var(--surface); border-radius: 24px; padding: 18px; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .card-title { font-family: var(--font-serif); font-size: 19px; font-weight: 600; color: var(--plum); }
+
+    /* Artwork standing on the top edge of a card */
+    .perch { display: flex; align-items: flex-end; justify-content: space-between; padding: 0 22px 0 4px; margin-bottom: -14px; }
+    .perch-text { padding-bottom: 18px; }
+    .perch-title { font-family: var(--font-serif); font-size: 27px; font-weight: 600; line-height: 1.1; color: var(--plum); margin-bottom: 12px; }
+    .perch-num { font-family: var(--font-serif); font-size: 46px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; color: var(--plum); }
+    .perch-sub { font-size: 13px; color: var(--ink-muted); margin-top: 4px; }
+    .perch > svg { display: block; width: 156px; flex-shrink: 0; }
+
+    .svg-icon { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .svg-sm { width: 16px; height: 16px; }
+
+    /* Diary */
+    .diary-section { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+    .diary-section:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+    .meal-head { display: flex; align-items: center; justify-content: space-between; }
+    .meal-title-group { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .meal-badge { width: 34px; height: 34px; border-radius: 50%; background: var(--petal); color: var(--rose-deep); display: grid; place-items: center; }
+    .meal-kcal { font-size: 13px; color: var(--ink-muted); font-weight: 600; white-space: nowrap; }
+    .add-btn { width: 36px; height: 36px; border: none; border-radius: 50%; background: var(--petal); color: var(--rose-deep); display: grid; place-items: center; cursor: pointer; }
+    .meal-body { margin-top: 10px; }
+    .entry-list { display: flex; flex-direction: column; gap: 8px; }
+    .entry-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px 10px 14px; background: var(--petal); border-radius: 14px; font-size: 14px; }
+    .entry-item > .meal-kcal { padding-right: 6px; }
+    .entry-info { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; }
+    .entry-name { font-weight: 600; }
+    .entry-meta { font-size: 12px; color: var(--ink-muted); line-height: 1.45; }
+
+    /* Buttons */
     .btn-ghost {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--rose-deep);
-      font-family: var(--font-sans);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 12px;
+      background: var(--surface);
+      border: 1.5px solid var(--blush);
+      color: var(--plum);
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 38px;
+      padding: 7px 15px;
       border-radius: 99px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
     }
-    .btn-primary {
-      background: var(--rose-deep);
-      color: #fff;
-      border: none;
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 600;
-      padding: 12px 16px;
-      border-radius: 99px;
-      cursor: pointer;
-      width: 100%;
-    }
-    .del-btn {
-      background: none;
-      border: none;
-      color: var(--ink-muted);
-      cursor: pointer;
-      padding: 8px;
-      flex-shrink: 0;
-      font-family: var(--font-sans);
-      display: grid;
-      place-items: center;
-    }
+    .btn-primary { background: var(--plum); color: #fff; border: none; font-size: 15px; font-weight: 700; padding: 14px 18px; border-radius: 99px; cursor: pointer; width: 100%; }
+    .btn-primary.fit { width: auto; padding: 10px 18px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-primary:active { background: #632D38; }
+    .btn-primary:disabled { opacity: 0.6; }
+    .del-btn { background: none; border: none; color: var(--ink-muted); font-size: 14px; font-weight: 600; cursor: pointer; padding: 9px; flex-shrink: 0; display: grid; place-items: center; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip { border: none; background: var(--petal); color: var(--plum); font-size: 13px; font-weight: 600; min-height: 36px; padding: 7px 14px; border-radius: 99px; cursor: pointer; }
+    .chip:active { background: var(--blush); }
 
-    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
-    .chip {
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      font-family: var(--font-sans);
-      font-size: 12px;
-      padding: 6px 11px;
-      border-radius: 99px;
-      cursor: pointer;
-    }
-    .chip:active { background: var(--surface-soft); }
+    /* Weight */
+    .milestone-banner { background: var(--plum); color: #fff; border-radius: 24px; padding: 24px 22px 0; text-align: center; overflow: hidden; }
+    .milestone-main { font-family: var(--font-serif); font-size: 26px; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+    .milestone-quote { font-size: 13px; line-height: 1.5; color: #F6DCDC; margin-top: 8px; }
+    .milestone-art { margin: 18px -22px 0; padding: 16px 0 12px; background: linear-gradient(155deg, var(--cream), var(--blush)); border-radius: 50% 50% 0 0 / 34px 34px 0 0; }
+    .milestone-art svg { display: block; width: 190px; margin: 0 auto; }
 
-    .milestone-banner {
-      background: linear-gradient(135deg, #F6E7E9 0%, #FFFFFF 100%);
-      border: 1px solid var(--blush);
-      border-radius: var(--radius);
-      padding: 18px;
-      text-align: center;
-    }
-    .milestone-kicker {
-      font-size: 10px;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--rose-deep);
-      font-weight: 700;
-    }
-    .milestone-main { font-family: var(--font-serif); font-size: 20px; margin: 6px 0; color: var(--ink); }
-    .milestone-quote { font-family: var(--font-serif); font-style: italic; font-size: 13px; color: var(--ink-muted); }
-
+    /* Forms */
     .field { min-width: 0; }
-    .input-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
-    .field label { display: block; font-size: 11px; color: var(--ink-muted); margin-bottom: 4px; font-weight: 500; }
+    .input-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; color: var(--ink-muted); margin-bottom: 5px; font-weight: 600; }
     .field input, .field select {
       width: 100%;
-      padding: 9px 12px;
       min-width: 0;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
+      min-height: 46px;
+      padding: 10px 13px;
+      border-radius: 14px;
+      border: 1.5px solid var(--line);
+      background: #FFFBFA;
       font-family: var(--font-sans);
       font-size: 16px; /* below 16px, iPhones zoom the page when a field is tapped */
       color: var(--ink);
       outline: none;
+      -webkit-appearance: none;
+      appearance: none;
     }
+    .field select {
+      padding-right: 34px;
+      background: #FFFBFA url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A3B47' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center / 17px;
+    }
+    .field input:focus, .field select:focus { border-color: var(--rose-deep); }
+    .field input::placeholder { color: #A58A8F; }
 
-    .seg-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      background: var(--surface-soft);
-      border-radius: 99px;
-      padding: 4px;
-      margin-bottom: 14px;
-    }
-    .seg-btn {
-      border: none;
-      background: transparent;
-      padding: 8px;
-      border-radius: 99px;
-      font-family: var(--font-sans);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--ink-muted);
-      cursor: pointer;
-    }
-    .seg-btn.active { background: var(--surface); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .seg-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--petal); border-radius: 99px; padding: 4px; margin-bottom: 16px; }
+    .seg-btn { border: none; background: transparent; padding: 10px; border-radius: 99px; font-size: 13px; font-weight: 700; color: var(--ink-muted); cursor: pointer; }
+    .seg-btn.active { background: var(--surface); color: var(--plum); box-shadow: 0 1px 6px rgba(122, 59, 71, 0.16); }
 
-    .scanner-box {
-      width: 100%;
-      border-radius: 16px;
-      overflow: hidden;
-      background: #1d1819;
-      position: relative;
-      aspect-ratio: 4 / 3;
-      margin-bottom: 10px;
-      display: none;
-    }
+    .scanner-box { width: 100%; border-radius: 18px; overflow: hidden; background: var(--ink); position: relative; aspect-ratio: 4 / 3; margin-bottom: 10px; display: none; }
     .scanner-box video { width: 100%; height: 100%; object-fit: cover; }
+    .portion-card { background: var(--petal); border-radius: 18px; padding: 14px; margin: 12px 0 0; }
 
-    .portion-card {
-      background: var(--surface-soft);
-      border: 1px solid var(--blush);
-      border-radius: 14px;
-      padding: 12px;
-      margin: 12px 0;
-    }
-
+    /* Bottom navigation */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -383,79 +253,54 @@
       transform: translateX(-50%);
       width: 100%;
       max-width: 430px;
-      background: rgba(255, 255, 255, 0.94);
+      background: rgba(255, 253, 252, 0.95);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border-top: 1px solid var(--border);
+      border-radius: 24px 24px 0 0;
+      box-shadow: 0 -4px 24px rgba(122, 59, 71, 0.1);
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      padding: 10px 8px max(20px, env(safe-area-inset-bottom));
+      padding: 9px 10px max(14px, env(safe-area-inset-bottom));
       z-index: 30;
     }
-    .nav-btn {
-      background: none;
-      border: none;
-      color: var(--ink-muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      font-family: var(--font-sans);
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      cursor: pointer;
-    }
-    .nav-btn.active { color: var(--rose-deep); }
+    .nav-btn { background: none; border: none; color: var(--ink-muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .nav-btn .svg-icon { width: 54px; height: 30px; padding: 5px 0; border-radius: 99px; }
+    .nav-btn.active { color: var(--plum); }
+    .nav-btn.active .svg-icon { background: var(--blush); }
 
-    .lock-screen {
-      display: none;
-      width: 100%;
-      max-width: 430px;
-      min-height: 100vh;
-      background: var(--bg);
-      padding: calc(56px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom));
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-    }
+    /* Password screen */
+    .lock-screen { display: none; padding: calc(44px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom)); flex-direction: column; align-items: center; text-align: center; }
     body.locked .lock-screen { display: flex; }
     body.locked .app-shell, body.locked .modal-backdrop { display: none; }
-    .lock-screen img { width: 88px; height: 88px; border-radius: 22px; border: 1px solid var(--border); margin-bottom: 18px; }
-    .lock-title { font-family: var(--font-serif); font-size: 24px; font-weight: 500; }
-    .lock-text { font-size: 13px; line-height: 1.5; color: var(--ink-muted); margin: 8px 0 22px; }
+    .lock-screen > svg { width: 270px; max-width: 100%; margin-bottom: 26px; }
+    .lock-title { font-family: var(--font-serif); font-size: 31px; font-weight: 600; line-height: 1.15; color: var(--plum); }
+    .lock-text { font-size: 14px; line-height: 1.55; color: var(--ink-muted); margin: 10px 0 22px; text-wrap: pretty; }
     .lock-screen form { width: 100%; text-align: left; }
     .pw-field { margin-bottom: 12px; }
-    .pw-msg { font-size: 13px; line-height: 1.4; color: var(--rose-deep); min-height: 18px; margin-bottom: 10px; }
-    .link-btn { background: none; border: none; font-family: var(--font-sans); font-size: 13px; color: var(--ink-muted); text-decoration: underline; padding: 14px; cursor: pointer; }
-    .btn-primary:disabled { opacity: 0.6; }
+    .pw-msg { font-size: 13px; font-weight: 600; line-height: 1.4; color: #96303F; min-height: 18px; margin-bottom: 10px; }
+    .link-btn { background: none; border: none; font-size: 14px; color: var(--ink-muted); text-decoration: underline; padding: 14px; cursor: pointer; }
     .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(46, 36, 37, 0.35);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 50;
-    }
+    /* Pop-up panels */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(66, 35, 42, 0.45); display: none; align-items: flex-end; justify-content: center; z-index: 50; }
     .modal-backdrop.open { display: flex; }
-    .modal {
-      width: 100%;
-      max-width: 430px;
-      background: var(--surface);
-      border-radius: 24px 24px 0 0;
-      padding: 20px 20px calc(28px + env(safe-area-inset-bottom));
-      max-height: 88vh;
-      overflow-y: auto;
-    }
+    .modal { width: 100%; max-width: 430px; background: var(--surface); border-radius: 28px 28px 0 0; padding: 20px 20px calc(28px + env(safe-area-inset-bottom)); max-height: 90vh; overflow-y: auto; }
+    .modal .card-title { font-size: 22px; }
+
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body class="locked">
+  <!-- The logo artwork cut into moving parts -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <clipPath id="cutLeft"><path transform="translate(-125 -250)" d="M125 250H455V587H298V632H262V587H125Z"/></clipPath>
+    <clipPath id="cutRight"><path transform="translate(-125 -250)" d="M590 250H905V587H761V632H727V587H590Z"/></clipPath>
+    <clipPath id="cutBeam"><path transform="translate(-125 -250)" clip-rule="evenodd" d="M297 584H728V633H297ZM553 608A41 41 0 1 0 471 608A41 41 0 1 0 553 608Z"/></clipPath>
+    <clipPath id="cutBase"><path transform="translate(-125 -250)" d="M330 633H700V775H330ZM553 608A41 41 0 1 1 471 608A41 41 0 1 1 553 608Z"/></clipPath>
+  </defs></svg>
+
   <div class="lock-screen" id="lockScreen">
-    <img src="icons/icon-192.png" alt="" />
+    <svg viewBox="0 0 780 525" aria-hidden="true"><image href="scales.webp" width="780" height="525"/></svg>
     <div class="lock-title" id="lockTitle">My Daily Balance</div>
     <div class="lock-text" id="lockText"></div>
     <form id="lockForm" onsubmit="submitLock(); return false;">
@@ -471,7 +316,7 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand-row">
-        <img src="icons/icon-192.png" alt="My Daily Balance" class="brand-logo" onerror="this.style.display='none'" />
+        <img src="logo-192.png" alt="My Daily Balance" class="brand-logo" onerror="this.style.display='none'" />
         <div>
           <div class="brand-title">My Daily Balance</div>
           <div class="brand-sub" id="todayDate">Daily Journal</div>
@@ -496,58 +341,51 @@
 
       <!-- HOME -->
       <section class="view active" id="view-home">
-        <div class="card">
-          <div class="hero-grid">
-            <div class="ring-wrap">
-              <svg viewBox="0 0 120 120">
-                <circle cx="60" cy="60" r="50" stroke="#F4EAEB" stroke-width="9" fill="none" />
-                <circle id="calRing" cx="60" cy="60" r="50" stroke="#C9868D" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314" />
-              </svg>
-              <div class="ring-center">
-                <div class="ring-val" id="calLeft">1850</div>
-                <div class="ring-lbl" id="calLabel">kcal left</div>
-              </div>
-            </div>
-            <div class="macro-stack">
-              <div class="macro-row">
-                <div class="macro-meta"><span class="macro-name">Protein</span><span class="macro-num" id="pText">0 / 120g</span></div>
-                <div class="bar-track"><div class="bar-fill" id="pBar" style="width:0%"></div></div>
-              </div>
-              <div class="macro-row">
-                <div class="macro-meta"><span class="macro-name">Carbs</span><span class="macro-num" id="cText">0 / 180g</span></div>
-                <div class="bar-track"><div class="bar-fill soft" id="cBar" style="width:0%"></div></div>
-              </div>
-              <div class="macro-row">
-                <div class="macro-meta"><span class="macro-name">Fat</span><span class="macro-num" id="fText">0 / 55g</span></div>
-                <div class="bar-track"><div class="bar-fill sand" id="fBar" style="width:0%"></div></div>
-              </div>
-            </div>
+        <div class="hero">
+          <svg class="scales" id="scales" viewBox="0 0 780 525" role="img" aria-label="Scales comparing calories eaten with the daily target">
+            <g clip-path="url(#cutBase)"><image href="scales.webp" width="780" height="525"/></g>
+            <g transform="translate(387 358)"><g class="beam" id="scaleBeam"><g transform="translate(-387 -358)"><g clip-path="url(#cutBeam)"><image href="scales.webp" width="780" height="525"/></g></g></g></g>
+            <g class="pan" id="scaleLeft"><g clip-path="url(#cutLeft)"><image href="scales.webp" width="780" height="525"/></g></g>
+            <g class="pan" id="scaleRight"><g clip-path="url(#cutRight)"><image href="scales.webp" width="780" height="525"/></g></g>
+          </svg>
+          <div class="hero-sides">
+            <div class="hero-side"><b id="calEaten">0</b><span>eaten</span></div>
+            <div class="hero-side"><b id="calTarget">1,850</b><span>target</span></div>
+          </div>
+          <div class="hero-total">
+            <div class="hero-num" id="calLeft">1,850</div>
+            <div class="hero-lbl" id="calLabel">kcal left</div>
+          </div>
+          <div class="macros">
+            <div><span class="macro-name">Protein</span><span class="macro-num" id="pText">0 / 120g</span><div class="bar-track"><div class="bar-fill" id="pBar" style="width:0%"></div></div></div>
+            <div><span class="macro-name">Carbs</span><span class="macro-num" id="cText">0 / 180g</span><div class="bar-track"><div class="bar-fill soft" id="cBar" style="width:0%"></div></div></div>
+            <div><span class="macro-name">Fat</span><span class="macro-num" id="fText">0 / 55g</span><div class="bar-track"><div class="bar-fill sand" id="fBar" style="width:0%"></div></div></div>
           </div>
         </div>
 
         <div class="peek-grid">
-          <div class="peek-card" onclick="switchTab('diary')">
+          <button class="peek-card" id="waterTile" onclick="switchTab('diary')">
             <div class="peek-top">
-              <span class="section-label">Hydration</span>
+              <span>Water</span>
               <svg class="svg-icon svg-sm" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
             </div>
             <div class="peek-val" id="homeWater">0 ml</div>
             <div class="peek-sub" id="homeWaterGoal">of 2,000 ml goal</div>
-          </div>
-          <div class="peek-card" onclick="switchTab('fitness')">
+          </button>
+          <button class="peek-card" id="stepsTile" onclick="switchTab('fitness')">
             <div class="peek-top">
-              <span class="section-label">Steps</span>
+              <span>Steps</span>
               <svg class="svg-icon svg-sm" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             </div>
             <div class="peek-val" id="homeSteps">0</div>
             <div class="peek-sub" id="homeStepsGoal">of 8,000 steps</div>
-          </div>
+          </button>
         </div>
 
         <div class="card">
           <div class="card-header">
-            <div class="card-title" id="homeDiaryTitle">Today's Diary</div>
-            <button class="btn-ghost" onclick="switchTab('diary')">Open Diary</button>
+            <div class="card-title" id="homeDiaryTitle">Today's diary</div>
+            <button class="btn-ghost" onclick="switchTab('diary')">Open diary</button>
           </div>
           <div class="entry-list" id="homeRecent"></div>
         </div>
@@ -555,27 +393,33 @@
 
       <!-- DIARY (Food + Drinks unified) -->
       <section class="view" id="view-diary">
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">Food &amp; Drinks Diary</div>
-            <button class="btn-ghost" onclick="openAddFood('breakfast')">
+        <div class="perch">
+          <div class="perch-text">
+            <div class="perch-title">Food and<br />drinks</div>
+            <button class="btn-primary fit" onclick="openAddFood('breakfast')">
               <svg class="svg-icon svg-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              Add Item
+              Add item
             </button>
           </div>
+          <svg viewBox="2 18 328 244" aria-hidden="true"><image href="scales.webp" width="780" height="525"/></svg>
+        </div>
+        <div class="card">
           <div id="diarySections"></div>
         </div>
       </section>
 
       <!-- FITNESS -->
       <section class="view" id="view-fitness">
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">Daily Steps</div>
-            <span class="section-label" id="stepPct">0%</span>
+        <div class="perch">
+          <div class="perch-text">
+            <div class="perch-title" style="margin-bottom:8px;">Steps</div>
+            <div class="perch-num" id="stepsBig">0</div>
+            <div class="perch-sub" id="stepPct">0%</div>
           </div>
-          <div style="font-family:var(--font-serif); font-size:32px; margin-bottom:10px;" id="stepsBig">0</div>
-          <div class="bar-track" style="height:8px; margin-bottom:14px;">
+          <svg viewBox="478 4 300 258" aria-hidden="true"><image href="scales.webp" width="780" height="525"/></svg>
+        </div>
+        <div class="card">
+          <div class="bar-track" style="height:10px; margin-bottom:14px;">
             <div class="bar-fill" id="stepBar" style="width:0%"></div>
           </div>
           <div class="chip-row">
@@ -596,7 +440,7 @@
                 <option>Walking</option>
                 <option>Running</option>
                 <option>Yoga</option>
-                <option>Strength Training</option>
+                <option>Strength training</option>
                 <option>Cycling</option>
                 <option>Swimming</option>
                 <option>Stretching</option>
@@ -607,7 +451,7 @@
               <input type="number" id="woMins" value="30" min="1" />
             </div>
           </div>
-          <button class="btn-primary" onclick="addWorkout()">Log Workout</button>
+          <button class="btn-primary" onclick="addWorkout()">Log workout</button>
           <div class="entry-list" id="workoutList" style="margin-top:14px;"></div>
         </div>
       </section>
@@ -615,13 +459,13 @@
       <!-- WEIGHT (kg) -->
       <section class="view" id="view-weight">
         <div class="milestone-banner">
-          <div class="milestone-kicker">Milestone</div>
           <div class="milestone-main" id="milestoneText">Log your weight to begin</div>
           <div class="milestone-quote" id="milestoneQuote">Consistency is quieter than perfection, and far more lasting.</div>
+          <div class="milestone-art"><svg viewBox="0 0 780 525" aria-hidden="true"><image href="scales.webp" width="780" height="525"/></svg></div>
         </div>
 
         <div class="card">
-          <div class="card-header"><div class="card-title">Log Weight (kg)</div></div>
+          <div class="card-header"><div class="card-title">Log weight</div></div>
           <div class="input-row">
             <div class="field">
               <label for="weightInput">Weight (kg)</label>
@@ -633,7 +477,7 @@
             </div>
           </div>
           <div id="weightStatus" class="entry-meta" role="status" style="margin-bottom:8px;"></div>
-          <button class="btn-primary" onclick="logWeight()">Save Weight</button>
+          <button class="btn-primary" onclick="logWeight()">Save weight</button>
           <div class="entry-list" id="weightList" style="margin-top:14px;"></div>
         </div>
       </section>
@@ -663,13 +507,13 @@
   <div class="modal-backdrop" id="foodModal" onclick="if(event.target===this) closeModal('foodModal')">
     <div class="modal">
       <div class="card-header">
-        <div class="card-title" id="foodModalTitle">Add to Diary</div>
+        <div class="card-title" id="foodModalTitle">Add to diary</div>
         <button class="del-btn" onclick="closeModal('foodModal')">Close</button>
       </div>
 
       <div class="seg-tabs">
-        <button class="seg-btn active" id="tabManual" onclick="setAddMode('manual')">Manual Entry</button>
-        <button class="seg-btn" id="tabBarcode" onclick="setAddMode('barcode')">Barcode Scan</button>
+        <button class="seg-btn active" id="tabManual" onclick="setAddMode('manual')">Manual entry</button>
+        <button class="seg-btn" id="tabBarcode" onclick="setAddMode('barcode')">Barcode scan</button>
       </div>
 
       <div class="field" style="margin-bottom:10px;">
@@ -701,20 +545,20 @@
           <div class="field"><label for="fFat">Fat (g)</label><input type="number" id="fFat" min="0" step="any" inputmode="decimal" placeholder="0" /></div>
         </div>
         <div id="manualStatus" class="entry-meta" role="status" style="margin-bottom:8px;"></div>
-        <button class="btn-primary" onclick="saveFood()">Add Entry</button>
+        <button class="btn-primary" onclick="saveFood()">Add entry</button>
       </div>
 
       <div id="barcodePane" style="display:none;">
         <div class="scanner-box" id="scannerBox"><video id="scannerVideo" playsinline muted></video></div>
         <div class="input-row">
-          <button class="btn-ghost" style="justify-content:center;" onclick="startCamera()">Open Camera</button>
-          <button class="btn-ghost" style="justify-content:center;" onclick="stopCamera()">Stop Camera</button>
+          <button class="btn-ghost" style="justify-content:center;" onclick="startCamera()">Open camera</button>
+          <button class="btn-ghost" style="justify-content:center;" onclick="stopCamera()">Stop camera</button>
         </div>
         <div class="field" style="margin-bottom:8px;">
           <label for="barcodeInput">Or enter barcode number</label>
           <div style="display:flex; gap:8px;">
             <input type="text" id="barcodeInput" inputmode="numeric" placeholder="e.g. 5000159461122" />
-            <button class="btn-ghost" onclick="lookupBarcode()">Lookup</button>
+            <button class="btn-ghost" onclick="lookupBarcode()">Look up</button>
           </div>
         </div>
         <div class="chip-row" style="margin-bottom:10px;">
@@ -729,10 +573,10 @@
           <div class="entry-meta" id="pSuggestion" style="margin:4px 0 8px;"></div>
           <div class="input-row" style="align-items:end; margin-bottom:6px;">
             <div class="field"><label id="pLabel" for="pGrams">Portion (g)</label><input type="number" id="pGrams" value="100" min="1" inputmode="decimal" oninput="updatePortionPreview()" /></div>
-            <button class="btn-ghost" style="height:38px; justify-content:center;" onclick="applyRecommended()">Use Recommended</button>
+            <button class="btn-ghost" style="height:38px; justify-content:center;" onclick="applyRecommended()">Use suggested</button>
           </div>
           <div class="entry-meta" id="pPreview" style="margin-bottom:10px;"></div>
-          <button class="btn-primary" onclick="addScannedFood()">Add Scanned Item</button>
+          <button class="btn-primary" onclick="addScannedFood()">Add scanned item</button>
         </div>
       </div>
     </div>
@@ -742,7 +586,7 @@
   <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) closeModal('settingsModal')">
     <div class="modal">
       <div class="card-header">
-        <div class="card-title">Daily Targets</div>
+        <div class="card-title">Daily targets</div>
         <button class="del-btn" onclick="closeModal('settingsModal')">Close</button>
       </div>
       <div class="input-row">
@@ -754,10 +598,10 @@
         <div class="field"><label for="sFat">Fat (g)</label><input type="number" id="sFat" /></div>
       </div>
       <div class="input-row">
-        <div class="field"><label for="sWater">Hydration (ml)</label><input type="number" id="sWater" /></div>
-        <div class="field"><label for="sSteps">Daily Steps</label><input type="number" id="sSteps" /></div>
+        <div class="field"><label for="sWater">Water (ml)</label><input type="number" id="sWater" /></div>
+        <div class="field"><label for="sSteps">Daily steps</label><input type="number" id="sSteps" /></div>
       </div>
-      <button class="btn-primary" onclick="saveSettings()">Save Targets</button>
+      <button class="btn-primary" onclick="saveSettings()">Save targets</button>
 
       <div class="card-title" style="margin:24px 0 12px;">Password</div>
       <button class="btn-ghost" onclick="lockApp()">Lock now</button>
@@ -768,7 +612,7 @@
         <div class="field pw-field"><label for="pwNew">New password</label><input type="password" id="pwNew" autocomplete="new-password" /></div>
         <div class="field pw-field"><label for="pwNew2">Repeat new password</label><input type="password" id="pwNew2" autocomplete="new-password" /></div>
         <div class="pw-msg" id="pwMsg" role="alert"></div>
-        <button class="btn-primary" id="pwBtn" type="submit">Save New Password</button>
+        <button class="btn-primary" id="pwBtn" type="submit">Save new password</button>
       </form>
     </div>
   </div>
@@ -922,7 +766,7 @@
       $('lockPwLabel').textContent = setup ? `Password (at least ${MIN_PASSWORD} characters)` : 'Password';
       $('lockPw').autocomplete = setup ? 'new-password' : 'current-password';
       $('lockPw2Field').style.display = setup ? 'block' : 'none';
-      $('lockBtn').textContent = setup ? 'Create Password' : 'Unlock';
+      $('lockBtn').textContent = setup ? 'Create password' : 'Unlock';
       $('forgotBtn').style.display = setup ? 'none' : 'block';
       $('lockPw').value = $('lockPw2').value = '';
       $('lockMsg').textContent = message;
@@ -982,7 +826,7 @@
       } finally {
         lockBusy = false;
         $('lockBtn').disabled = false;
-        $('lockBtn').textContent = hasPassword() ? 'Unlock' : 'Create Password';
+        $('lockBtn').textContent = hasPassword() ? 'Unlock' : 'Create password';
       }
     }
 
@@ -1077,17 +921,17 @@
       $('dayInput').value = viewDay;
       $('dayNext').disabled = isToday;
       $('dayToday').style.display = isToday || $('dayBar').style.display === 'none' ? 'none' : 'inline-flex';
-      $('homeDiaryTitle').textContent = isToday ? "Today's Diary" : 'Diary';
-      $('foodModalTitle').textContent = isToday ? 'Add to Diary' : `Add to ${label}`;
+      $('homeDiaryTitle').textContent = isToday ? "Today's diary" : 'Diary';
+      $('foodModalTitle').textContent = isToday ? 'Add to diary' : `Add to ${label}`;
     }
 
     const icons = {
       breakfast: `<svg class="svg-icon svg-sm" viewBox="0 0 24 24"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg>`,
-      lunch: `<svg class="svg-icon svg-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>`,
+      lunch: `<svg class="svg-icon svg-sm" viewBox="0 0 24 24"><path d="M3 12h18a9 9 0 0 1-18 0z"/><path d="M9 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4"/></svg>`,
       dinner: `<svg class="svg-icon svg-sm" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
-      snacks: `<svg class="svg-icon svg-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4"/></svg>`,
+      snacks: `<svg class="svg-icon svg-sm" viewBox="0 0 24 24"><path d="M12 7.500C10 5.500 5 6 5 11.500 5 17 8.500 21 10.500 21c.8 0 1-.5 1.500-.5s.7.500 1.500.5C15.500 21 19 17 19 11.500 19 6 14 5.500 12 7.500z"/><path d="M12 7.500C12 5 13 3.500 15 3"/></svg>`,
       drinks: `<svg class="svg-icon svg-sm" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`,
-      trash: `<svg class="svg-icon svg-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>`,
+      trash: `<svg class="svg-icon svg-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6M9 6V3.500h6V6M10 11v5M14 11v5"/></svg>`,
       plus: `<svg class="svg-icon svg-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`
     };
 
@@ -1190,7 +1034,7 @@
         note = 'Starting at 100g. Adjust it to match your portion.';
       } else {
         recommendedGrams = Math.max(15, Math.min(400, Math.round((rem * 0.45 / prod.kcal) * 100 / 5) * 5));
-        note = `Recommended: ${recommendedGrams}g based on your remaining ${rem.toLocaleString()} kcal ${viewDay === today ? 'today' : 'for this day'}.`;
+        note = `Suggested: ${recommendedGrams}g based on your remaining ${rem.toLocaleString()} kcal ${viewDay === today ? 'today' : 'for this day'}.`;
       }
       $('pFoodName').textContent = prod.name;
       $('pSuggestion').textContent = note;
@@ -1437,11 +1281,18 @@
       }, { kcal: 0, p: 0, c: 0, f: 0, ml: 0 });
 
       const left = Math.round(state.goals.cal - totals.kcal);
-      $('calLeft').textContent = Math.abs(left);
+      $('calLeft').textContent = Math.abs(left).toLocaleString();
       $('calLabel').textContent = left < 0 ? 'kcal over' : 'kcal left';
-      const calPct = Math.min(1, totals.kcal / state.goals.cal);
-      $('calRing').style.strokeDashoffset = 314.2 * (1 - calPct);
-      $('calRing').style.opacity = calPct > 0 ? 1 : 0;
+      $('calEaten').textContent = Math.round(totals.kcal).toLocaleString();
+      $('calTarget').textContent = state.goals.cal.toLocaleString();
+      // Level when eaten matches the target; the pans stay upright while the beam turns
+      const tilt = Math.max(-7, Math.min(7, 7 * (1 - totals.kcal / state.goals.cal)));
+      const drop = 223 * Math.sin(tilt * Math.PI / 180);
+      $('scaleBeam').style.transform = `rotate(${tilt}deg)`;
+      $('scaleLeft').style.transform = `translateY(${-drop}px)`;
+      $('scaleRight').style.transform = `translateY(${drop}px)`;
+      $('waterTile').style.setProperty('--fill', `${Math.min(100, (totals.ml / state.goals.water) * 100)}%`);
+      $('stepsTile').style.setProperty('--fill', `${Math.min(100, (steps / state.goals.steps) * 100)}%`);
 
       [['p', 'protein'], ['c', 'carbs'], ['f', 'fat']].forEach(([k, goal]) => {
         $(k + 'Text').textContent = `${round1(totals[k])} / ${state.goals[goal]}g`;
@@ -1459,7 +1310,7 @@
             <span class="entry-name">${esc(e.name)}</span>
             <span class="entry-meta">${esc(e.meal.charAt(0).toUpperCase() + e.meal.slice(1))}${e.ml ? ' · ' + e.ml + ' ml' : ''}</span>
           </div>
-          <span class="meal-kcal">${e.kcal} kcal</span>
+          <span class="meal-kcal">${e.kcal.toLocaleString()} kcal</span>
         </div>
       `).join('') || `<div class="entry-meta">${viewDay === today ? 'No entries yet today.' : 'Nothing was logged on this day.'}</div>`;
 
@@ -1468,7 +1319,7 @@
         { key: 'lunch', label: 'Lunch' },
         { key: 'dinner', label: 'Dinner' },
         { key: 'snacks', label: 'Snacks' },
-        { key: 'drinks', label: 'Drinks & Hydration' }
+        { key: 'drinks', label: 'Drinks' }
       ];
 
       $('diarySections').innerHTML = sections.map(s => {
@@ -1478,10 +1329,10 @@
         const drinkExtras = s.key === 'drinks' ? `
           <div style="margin-bottom:10px;">
             <div class="macro-meta" style="margin-bottom:4px;">
-              <span class="macro-name">Hydration Progress</span>
-              <span class="macro-num">${mlSum} / ${state.goals.water} ml</span>
+              <span class="macro-name">Water</span>
+              <span class="macro-num">${mlSum.toLocaleString()} / ${state.goals.water.toLocaleString()} ml</span>
             </div>
-            <div class="bar-track"><div class="bar-fill water" style="width:${Math.min(100, (mlSum / state.goals.water) * 100)}%"></div></div>
+            <div class="bar-track"><div class="bar-fill soft" style="width:${Math.min(100, (mlSum / state.goals.water) * 100)}%"></div></div>
             <div class="chip-row">
               <button class="chip" onclick="quickDrink('Water', 250)">+250ml Water</button>
               <button class="chip" onclick="quickDrink('Water Bottle', 500)">+500ml Water</button>
@@ -1494,13 +1345,13 @@
         return `
           <div class="diary-section">
             <div class="meal-head">
-              <div class="meal-title-group">${icons[s.key]} ${s.label}</div>
+              <div class="meal-title-group"><span class="meal-badge">${icons[s.key]}</span> ${s.label}</div>
               <div style="display:flex;align-items:center;gap:8px;">
-                <span class="meal-kcal">${s.key === 'drinks' ? mlSum + ' ml' : kcalSum + ' kcal'}</span>
-                <button class="del-btn" onclick="openAddFood('${s.key}')" aria-label="Add">${icons.plus}</button>
+                <span class="meal-kcal">${s.key === 'drinks' ? mlSum.toLocaleString() + ' ml' : kcalSum.toLocaleString() + ' kcal'}</span>
+                <button class="add-btn" onclick="openAddFood('${s.key}')" aria-label="Add to ${s.label}">${icons.plus}</button>
               </div>
             </div>
-            ${drinkExtras}
+            <div class="meal-body">${drinkExtras}
             <div class="entry-list">
               ${items.map(e => `
                 <div class="entry-item">
@@ -1511,14 +1362,14 @@
                   <button class="del-btn" onclick="deleteEntry(${e.id})" aria-label="Delete">${icons.trash}</button>
                 </div>
               `).join('') || `<div class="entry-meta">Nothing logged yet</div>`}
-            </div>
+            </div></div>
           </div>
         `;
       }).join('');
 
       $('stepsBig').textContent = steps.toLocaleString();
       const sPct = Math.min(100, Math.round((steps / state.goals.steps) * 100));
-      $('stepPct').textContent = `${sPct}%`;
+      $('stepPct').textContent = `${sPct}% of ${state.goals.steps.toLocaleString()}`;
       $('stepBar').style.width = `${sPct}%`;
       $('workoutList').innerHTML = state.workouts.filter(w => w.date === viewDay).map(w => `
         <div class="entry-item">
@@ -1536,7 +1387,7 @@
         const lost = round1(state.weights[0].kg - latest);
         const match = milestones.find(m => lost >= m.kg);
         milestone = lost > 0
-          ? `Down ${lost} kg${match ? ' — the weight of ' + match.item : ''}`
+          ? `Down ${lost} kg${match ? ', the weight of ' + match.item : ''}`
           : `${latest.toFixed(1)} kg logged`;
       }
       $('milestoneText').textContent = milestone;

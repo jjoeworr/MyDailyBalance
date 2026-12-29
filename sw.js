@@ -1,7 +1,8 @@
 // Lets the app open without a connection. Online, the newest files are always used.
-const CACHE = 'daily-balance-1';
-const FILES = ['./', 'manifest.webmanifest', 'vendor/zxing-browser.min.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'daily-balance-3';
+const FILES = ['./', 'manifest.webmanifest', 'barcode-scanner.min.js',
+  'scales.webp', 'font-playfair.woff2', 'font-jakarta.woff2',
+  'logo-192.png', 'logo-512.png', 'logo-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
